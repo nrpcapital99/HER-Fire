@@ -3484,7 +3484,9 @@ function compute(shock){
     else if(f.indexOf("alt")>=0){ if(((x-g.start)%2+2)%2!==0) return 0; }
     return g.base*Math.pow(1+g.infl,x-S.year);
   };
-  const YRS=Math.max(60,100-R.age+1), gcol=Array.from({length:10},()=>new Array(YRS+1).fill(0));
+  /* Keep the projection buffers valid while the date of birth is missing or the age is invalid. */
+  const YRS=Number.isFinite(R.age)&&R.age>=18&&R.age<=100 ? Math.max(60,100-R.age+1) : 60;
+  const gcol=Array.from({length:10},()=>new Array(YRS+1).fill(0));
   const Ntot=new Array(YRS+1).fill(0), Qs=new Array(YRS+1).fill(0), Rs=new Array(YRS+1).fill(0);
   const ageAt=t=>R.age+t-1, calAt=t=>S.year+t-1;
   const intrYr=cal=>!!(SCEN&&SCEN.intr&&cal>=SCEN.intr.from&&cal<=SCEN.intr.to);   // scenario: planned SIPs / lumpsums paused
