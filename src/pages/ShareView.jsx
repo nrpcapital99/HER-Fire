@@ -5,7 +5,7 @@ import { consumePdf, linkStatus, openSharedPlan, savePlan } from "../lib/links";
 import { loadClient, captureClient, preparePlanner } from "../lib/planner";
 import { watchLink } from "../lib/store";
 import { ensureAnonymous } from "../lib/auth";
-import { FIREBASE_READY, auth } from "../lib/firebase";
+import { FIREBASE_READY } from "../lib/firebase";
 import ResponseForm from "../components/ResponseForm";
 
 const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=308d918`;
@@ -24,6 +24,8 @@ export default function ShareView() {
   const now = useNow();
   const frame = useRef(null);
   const [loaded, setLoaded] = useState(!FIREBASE_READY);
+  const [viewerUid, setViewerUid] = useState(null);
+  const [accessFailed, setAccessFailed] = useState(false);
   const [plan, setPlan] = useState(undefined);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -35,10 +37,13 @@ export default function ShareView() {
     let unsub = () => {};
     let cancelled = false;
     ensureAnonymous()
-      .catch((e) => console.warn("Anonymous sign-in failed:", e.message))
-      .finally(() => {
+      .then((viewer) => {
         if (cancelled) return;
+        setViewerUid(viewer.uid);
         unsub = watchLink(token, () => setLoaded(true));
+      })
+      .catch(() => {
+        if (!cancelled) setAccessFailed(true);
       });
     return () => { cancelled = true; unsub(); };
   }, [token]);
@@ -53,12 +58,13 @@ export default function ShareView() {
       if (localClient) setPlan((current) => current ?? { ...localClient, revision: localClient.revision ?? 0 });
       return undefined;
     }
+    if (!viewerUid) return undefined;
     let cancelled = false;
-    openSharedPlan(link, auth.currentUser.uid)
+    openSharedPlan(link, viewerUid)
       .then((value) => { if (!cancelled) setPlan(value); })
       .catch(() => { if (!cancelled) setPlan(null); });
     return () => { cancelled = true; };
-  }, [link?.token, link?.live, localClient?.id]);
+  }, [link?.token, link?.live, localClient?.id, viewerUid]);
 
   async function save() {
     setSaving(true);
@@ -74,6 +80,15 @@ export default function ShareView() {
     }
   }
 
+  if (accessFailed) {
+    return (
+      <div className="expired">
+        <h2>The planner could not connect</h2>
+        <p>Try reopening the link. If the problem continues, contact your relationship manager.</p>
+        <button onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
+  }
   if (!loaded) return <div className="center muted">Loading…</div>;
 
   function onLoad() {

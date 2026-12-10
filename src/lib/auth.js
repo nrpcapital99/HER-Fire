@@ -33,8 +33,14 @@ export async function emailSignIn(email, password) {
 
 // Share viewers are signed in anonymously so the PDF counter can be updated.
 // Staff sessions are never replaced.
+let anonymousSignIn;
 export async function ensureAnonymous() {
-  if (!auth.currentUser) await signInAnonymously(auth);
+  await auth.authStateReady();
+  if (auth.currentUser) return auth.currentUser;
+  anonymousSignIn ??= signInAnonymously(auth)
+    .then(({ user }) => user)
+    .finally(() => { anonymousSignIn = undefined; });
+  return anonymousSignIn;
 }
 
 // Calls onChange with { status: 'signed-out' | 'denied' | 'ready', role, email }.
