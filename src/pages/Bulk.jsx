@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { doc, onSnapshot, runTransaction } from "firebase/firestore";
-import readXlsxFile from "read-excel-file/browser";
+import { readSheet } from "read-excel-file/browser";
 import { useDb, useNow } from "../hooks";
 import { currentUser } from "../lib/auth";
 import { db, FIREBASE_READY } from "../lib/firebase";
@@ -35,7 +35,10 @@ function csvRows(text) {
 }
 
 async function readRecipients(file) {
-  const rows = (/\.csv$/i.test(file.name) ? csvRows(await file.text()) : await readXlsxFile(file))
+  if (!/\.(xlsx|csv)$/i.test(file.name)) {
+    throw new Error("Save the workbook as .xlsx or export it as .csv, then upload it again.");
+  }
+  const rows = (/\.csv$/i.test(file.name) ? csvRows(await file.text()) : await readSheet(file, 1))
     .map((row) => row.map((cell) => String(cell ?? "").trim()))
     .filter((row) => row.some(Boolean));
   const headers = rows[0] || [];
@@ -197,7 +200,7 @@ export default function Bulk() {
             setNotice(rows.length ? `${rows.length} recipients to review.` : "The file has no recipients.");
           } catch (error) { setNotice(error.message); }
         }} /></label>
-        <p className="muted">Use Name and Email columns. Each upload creates new blank client records. Maximum 200 recipients per batch.</p>
+        <p className="muted">Put Name and Email in the first worksheet. Generate links creates new blank client records. Maximum 200 recipients per batch.</p>
         {recipients.length > 0 && <table>
           <thead><tr><th>Name</th><th>Email</th><th>Review</th></tr></thead>
           <tbody>{recipients.map((row, index) => <tr key={index}><td>{row.name}</td><td>{row.email}</td><td>{row.error || "Ready"}</td></tr>)}</tbody>
