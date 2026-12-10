@@ -6387,6 +6387,7 @@ function wfRow(P,i){ const v=x=>x||0, p=P[i];
 function setWfYear(y){ WF_YEAR=+y; renderWF(); }
 function renderWF(){
   const box=document.getElementById("st_wf"); if(!box||!WF_ROWS) return;
+  if(!WF_ROWS.length){ box.textContent=""; return; }
   const P=WF_ROWS, R=WF_R; const yr=i=>S.year+P[i].y-1;
   let idx=P.findIndex(p=>S.year+p.y-1===WF_YEAR); if(idx<0){ idx=P.findIndex(p=>p.age===S.retAge); if(idx<0) idx=0; WF_YEAR=yr(idx); }
   const d=wfRow(P,idx);
@@ -6741,6 +6742,11 @@ function render(){
   const R=compute();
   VAL=validateAgainst(R,validate());
   paintValidation(VAL);
+  if (!R.fireProj?.some(Boolean)) {
+    ["o_age","o_retyear","o_yrstoret","o_endyear","o_dur","o_corpus"].forEach(id=>put(id,"—"));
+    document.getElementById("report")?.replaceChildren();
+    return;
+  }
   const BAD=VAL.E.length>0;
   const q=(v)=>BAD?"—":v;   /* never show a figure derived from invalid input */
   /* left panel */
