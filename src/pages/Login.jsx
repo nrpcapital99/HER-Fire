@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { login, googleSignIn, emailSignIn, currentUser } from "../lib/auth";
+import { login, googleSignIn, currentUser } from "../lib/auth";
 import { FIREBASE_READY } from "../lib/firebase";
 import { useBoot } from "../hooks";
 
@@ -27,22 +27,14 @@ export default function Login() {
     nav("/", { replace: true });
   }
 
-  async function submitEmail(e) {
-    e.preventDefault();
-    setErr("");
-    try {
-      await emailSignIn(id, pw);
-    } catch (ex) {
-      setErr("Sign-in failed: check the email and password.");
-    }
-  }
-
   async function submitGoogle() {
     setErr("");
     try {
       await googleSignIn();
     } catch (e) {
-      setErr("Sign-in failed: " + e.message);
+      setErr(e.code === "auth/popup-closed-by-user"
+        ? "Google sign-in was closed. Try again when you’re ready."
+        : "Google sign-in could not start. Try again.");
     }
   }
 
@@ -63,29 +55,10 @@ export default function Login() {
         <div className="lg-sub">F.I.R.E &amp; Wealth Planning Suite · Internal Use Only</div>
 
         {FIREBASE_READY ? (
-          <form onSubmit={submitEmail}>
-            <input
-              type="email"
-              className="lg-in"
-              placeholder="Advisor email"
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-              autoComplete="username"
-            />
-            <div className="lg-passwrap">
-              <input
-                type={showPw ? "text" : "password"}
-                className="lg-in"
-                placeholder="Password"
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                autoComplete="current-password"
-              />
-              {eye}
-            </div>
-            <div className="lg-err">{err || (denied ? "This account is not authorised." : "")}</div>
-            <button className="lg-btn" type="submit">Sign In</button>
-          </form>
+          <>
+            <div className="lg-err" role="status">{err || (denied ? "This account is not authorised." : "")}</div>
+            <button type="button" className="lg-btn" onClick={submitGoogle}>Sign in with Google</button>
+          </>
         ) : (
           <form onSubmit={submitLocal}>
             <input
@@ -110,13 +83,6 @@ export default function Login() {
             <div className="lg-err">{err}</div>
             <button className="lg-btn" type="submit">Sign In</button>
           </form>
-        )}
-
-        {FIREBASE_READY && (
-          <>
-            <div className="lg-or">or</div>
-            <button type="button" className="lg-google" onClick={submitGoogle}>Sign in with Google</button>
-          </>
         )}
 
         <div className="lg-foot">HER CAPITAL · Confidential · v2.0<br /><span>Authorised advisor access only</span></div>
