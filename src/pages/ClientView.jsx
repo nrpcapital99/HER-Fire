@@ -7,7 +7,7 @@ import { captureClient, loadClient, preparePlanner } from "../lib/planner";
 import { RESPONSE_FORM } from "../config/responseForm";
 import ShareModal from "../components/ShareModal";
 
-const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html`;
+const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=308d918`;
 
 export default function ClientView() {
   const { id } = useParams();

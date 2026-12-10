@@ -8,7 +8,7 @@ import { ensureAnonymous } from "../lib/auth";
 import { FIREBASE_READY, auth } from "../lib/firebase";
 import ResponseForm from "../components/ResponseForm";
 
-const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html`;
+const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=308d918`;
 
 function fmt(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
