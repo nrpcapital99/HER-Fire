@@ -5727,6 +5727,7 @@ function cashflowSeries(R){
 function cashflowBars(R){
   const rows=cashflowSeries(R);
   const n=rows.length;
+  if (!n) return "";
   const W=1200,H=320,pL=74,pR=24,pT=52,pB=44;
   const plotH=H-pT-pB, mid=H-pB;
   const max=Math.max(...rows.map(r=>Math.max(r.out,r.inn)),1);
