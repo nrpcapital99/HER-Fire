@@ -1,0 +1,122 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    function me() {
+      return request.auth.token.email;
+    }
+    // A signed-in account is staff only if it has a users/{email} record. Records are created in the console.
+    function isStaff() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(me()));
+    }
+
+    // Each user reads only its own record. The app never writes it; the console does.
+    match /users/{email} {
+      allow get: if signedIn() && email == me();
+      allow list, create, update, delete: if false;
+    }
+
+    function isAdmin() {
+      return isStaff() && get(/databases/$(database)/documents/users/$(me())).data.role == 'admin';
+    }
+    function link(token) {
+      return get(/databases/$(database)/documents/links/$(token)).data;
+    }
+    function active(d) {
+      return d.revoked == false &&
+        (d.expiresAt == null || request.time.toMillis() < d.expiresAt) &&
+        (d.get('batchId', null) == null ||
+          get(/databases/$(database)/documents/batches/$(d.batchId)).data.revoked == false);
+    }
+    function canView(d, clientId, owner) {
+      return d.get('live', false) == true && d.clientId == clientId && d.rmId == owner && active(d);
+    }
+    function grant(clientId) {
+      return link(get(/databases/$(database)/documents/clients/$(clientId)/viewers/$(request.auth.uid)).data.token);
+    }
+    match /batches/{batchId} {
+      allow read: if isAdmin() && resource.data.createdBy == me();
+      allow create: if isAdmin() && request.resource.data.createdBy == me() && request.resource.data.revoked == false;
+      allow update: if isAdmin() && resource.data.createdBy == me() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true;
+    }
+    match /clients/{clientId}/viewers/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['token']) &&
+        canView(link(request.resource.data.token), clientId,
+          get(/databases/$(database)/documents/clients/$(clientId)).data.rmId);
+    }
+    // Staff owns the record and a valid grant gives its holder access to that record.
+    match /clients/{clientId} {
+      allow read: if isStaff() && resource.data.rmId == me();
+      allow get: if request.auth != null && canView(grant(clientId), clientId, resource.data.rmId);
+      allow update: if request.auth != null &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dataJson', 'revision']) &&
+        request.resource.data.dataJson is string && request.resource.data.dataJson.size() < 900000 &&
+        request.resource.data.revision == resource.data.get('revision', 0) + 1 &&
+        canView(grant(clientId), clientId, resource.data.rmId) && grant(clientId).editable.inputs == true;
+      allow create: if isStaff() && request.resource.data.rmId == me();
+      allow update: if isStaff() && resource.data.rmId == me() && request.resource.data.rmId == me();
+      allow delete: if isStaff() && resource.data.rmId == me();
+    }
+
+    match /links/{token} {
+      // Anyone with the unguessable token can read that one link (share page).
+      allow get: if (isStaff() && resource.data.createdBy == me()) || active(resource.data);
+      // An RM lists, creates, and revokes only its own links.
+      allow list: if isStaff() && resource.data.createdBy == me();
+      allow create: if isStaff() && request.resource.data.createdBy == me() &&
+        request.resource.data.rmId == me() &&
+        request.resource.data.get('live', false) == true;
+      allow update: if isStaff() && resource.data.createdBy == me() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+      // A PDF is counted only if the link is active, not expired (server time), and under its limit.
+      // Each count must add exactly one.
+      allow update: if request.auth != null &&
+        active(resource.data) &&
+        (resource.data.maxPdfs == null || resource.data.pdfCount < resource.data.maxPdfs) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pdfCount']) &&
+        request.resource.data.pdfCount == resource.data.pdfCount + 1;
+      allow delete: if isStaff() && resource.data.createdBy == me();
+    }
+
+    // Client details. Anyone holding an active link can add one response for that link's client.
+    // An RM reads responses for its own clients only.
+    match /responses/{id} {
+      allow create: if request.auth != null &&
+        request.resource.data.keys().hasOnly(['linkToken', 'clientId', 'rmId', 'submittedAt', 'answers']) &&
+        get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.clientId == request.resource.data.clientId &&
+        get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.rmId == request.resource.data.rmId &&
+        get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.collectResponses == true &&
+        active(link(request.resource.data.linkToken));
+      allow read: if isStaff() && resource.data.rmId == me();
+      allow update, delete: if false;
+    }
+
+    function invitationSender(token) {
+      return isAdmin() && link(token).createdBy == me() && active(link(token)) &&
+        link(token).get('batchId', null) != null;
+    }
+    function validInvitation(token) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['to', 'message', 'delivery']) &&
+        data.to == [link(token).email] &&
+        data.message.keys().hasOnly(['subject', 'text']) &&
+        data.message.subject is string && data.message.subject.size() > 0 && data.message.subject.size() <= 200 &&
+        data.message.text is string && data.message.text.size() <= 5000;
+    }
+    match /invitationMail/{token} {
+      allow get: if isAdmin() && link(token).createdBy == me();
+      allow create: if invitationSender(token) && validInvitation(token) &&
+        request.resource.data.delivery == {'state': 'PENDING'};
+      allow update: if invitationSender(token) && validInvitation(token) &&
+        resource.data.delivery.state == 'ERROR' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivery', 'message']) &&
+        request.resource.data.delivery == {'state': 'RETRY'};
+    }
+  }
+}

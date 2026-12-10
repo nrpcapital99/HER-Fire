@@ -46,4 +46,3 @@ The bulk panel accepts CSV and XLSX files, with up to 200 distinct email address
 ## Pre-deployment verification
 
 Check a populated December 4 report against the source and print it to confirm page breaks, cover, logos and chart sizing. Exercise expiry, revocation, a zero allowance, concurrent PDF requests, cross-client isolation, and save conflicts with Firebase. Use a test recipient to confirm MailApp acceptance and retry.
-
