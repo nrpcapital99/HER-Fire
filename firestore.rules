@@ -20,9 +20,6 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
-    function isAdmin() {
-      return isStaff() && get(/databases/$(database)/documents/users/$(me())).data.role == 'admin';
-    }
     function link(token) {
       return get(/databases/$(database)/documents/links/$(token)).data;
     }
@@ -32,16 +29,19 @@ service cloud.firestore {
         (d.get('batchId', null) == null ||
           get(/databases/$(database)/documents/batches/$(d.batchId)).data.revoked == false);
     }
+    function quotaClosed(d) {
+      return d.maxPdfs != null && d.maxPdfs > 0 && d.pdfCount >= d.maxPdfs;
+    }
     function canView(d, clientId, owner) {
-      return d.get('live', false) == true && d.clientId == clientId && d.rmId == owner && active(d);
+      return d.get('live', false) == true && d.clientId == clientId && d.rmId == owner && active(d) && !quotaClosed(d);
     }
     function grant(clientId) {
       return link(get(/databases/$(database)/documents/clients/$(clientId)/viewers/$(request.auth.uid)).data.token);
     }
     match /batches/{batchId} {
-      allow read: if isAdmin() && resource.data.createdBy == me();
-      allow create: if isAdmin() && request.resource.data.createdBy == me() && request.resource.data.revoked == false;
-      allow update: if isAdmin() && resource.data.createdBy == me() &&
+      allow read: if isStaff() && resource.data.createdBy == me();
+      allow create: if isStaff() && request.resource.data.createdBy == me() && request.resource.data.revoked == false;
+      allow update: if isStaff() && resource.data.createdBy == me() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true;
     }
     match /clients/{clientId}/viewers/{uid} {
@@ -54,11 +54,21 @@ service cloud.firestore {
     match /clients/{clientId} {
       allow read: if isStaff() && resource.data.rmId == me();
       allow get: if request.auth != null && canView(grant(clientId), clientId, resource.data.rmId);
+      function sharedEditAllowed(permissions) {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let newEdits = request.resource.data.get('fieldEdits', {});
+        let oldEdits = resource.data.get('fieldEdits', {});
+        return (permissions.get('fields', null) is list &&
+            changed.hasOnly(['fieldEdits', 'revision']) && newEdits is map &&
+            newEdits.diff(oldEdits).affectedKeys().hasOnly(permissions.fields)) ||
+          (permissions.get('fields', null) == null && permissions.get('inputs', false) == true &&
+            changed.hasOnly(['dataJson', 'revision', 'fieldEdits']) &&
+            request.resource.data.dataJson is string && request.resource.data.dataJson.size() < 900000 &&
+            (!changed.hasAny(['fieldEdits']) || newEdits == {}));
+      }
       allow update: if request.auth != null &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dataJson', 'revision']) &&
-        request.resource.data.dataJson is string && request.resource.data.dataJson.size() < 900000 &&
         request.resource.data.revision == resource.data.get('revision', 0) + 1 &&
-        canView(grant(clientId), clientId, resource.data.rmId) && grant(clientId).editable.inputs == true;
+        canView(grant(clientId), clientId, resource.data.rmId) && sharedEditAllowed(grant(clientId).editable);
       allow create: if isStaff() && request.resource.data.rmId == me();
       allow update: if isStaff() && resource.data.rmId == me() && request.resource.data.rmId == me();
       allow delete: if isStaff() && resource.data.rmId == me();
@@ -66,7 +76,8 @@ service cloud.firestore {
 
     match /links/{token} {
       // Anyone with the unguessable token can read that one link (share page).
-      allow get: if (isStaff() && resource.data.createdBy == me()) || active(resource.data);
+      allow get: if (isStaff() && resource.data.createdBy == me()) ||
+        (active(resource.data) && (resource.data.get('live', false) || !quotaClosed(resource.data)));
       // An RM lists, creates, and revokes only its own links.
       allow list: if isStaff() && resource.data.createdBy == me();
       allow create: if isStaff() && request.resource.data.createdBy == me() &&
@@ -92,13 +103,13 @@ service cloud.firestore {
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.clientId == request.resource.data.clientId &&
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.rmId == request.resource.data.rmId &&
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.collectResponses == true &&
-        active(link(request.resource.data.linkToken));
+        active(link(request.resource.data.linkToken)) && !quotaClosed(link(request.resource.data.linkToken));
       allow read: if isStaff() && resource.data.rmId == me();
       allow update, delete: if false;
     }
 
     function invitationSender(token) {
-      return isAdmin() && link(token).createdBy == me() && active(link(token)) &&
+      return isStaff() && link(token).createdBy == me() && active(link(token)) && !quotaClosed(link(token)) &&
         link(token).get('batchId', null) != null;
     }
     function validInvitation(token) {
@@ -110,7 +121,7 @@ service cloud.firestore {
         data.message.text is string && data.message.text.size() <= 5000;
     }
     match /invitationMail/{token} {
-      allow get: if isAdmin() && link(token).createdBy == me();
+      allow get: if isStaff() && link(token).createdBy == me();
       allow create: if invitationSender(token) && validInvitation(token) &&
         request.resource.data.delivery == {'state': 'PENDING'};
       allow update: if invitationSender(token) && validInvitation(token) &&

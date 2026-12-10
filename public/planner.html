@@ -2029,7 +2029,7 @@ th .rtg{display:block;font-size:9px;font-weight:600;color:#6B7280;line-height:1.
         <span class="lab">Monthly Expenses Now</span><input autocomplete="off" type="number" class="in" id="i_mexp" value="100000">
         <span class="lab">Monthly Expense (first year)</span><span class="calc num" id="o_mexpret"></span>
       </div>
-      <label class="phased-toggle"><input autocomplete="off" type="checkbox" id="chk_phased" onchange="togglePhased()"> <b>Use phased expenses</b> <span style="color:var(--muted);font-weight:400">— vary the monthly amount by period (e.g. semi-retirement, before retirement)</span></label>
+      <label class="phased-toggle"><input autocomplete="off" type="checkbox" id="chk_phased" data-share-field="usePhasedExp" onchange="togglePhased()"> <b>Use phased expenses</b> <span style="color:var(--muted);font-weight:400">— vary the monthly amount by period (e.g. semi-retirement, before retirement)</span></label>
       <div id="phased_wrap" style="display:none">
         <div class="note" style="margin:8px 0 4px"><b>Phased expenses.</b> Monthly amounts in today's money, by calendar year. Can start before retirement. Must run continuously to life expectancy.</div>
         <table class="tin" id="tbl_expr"><thead><tr><th style="width:20%">From Year</th><th style="width:20%">To Year</th><th style="width:30%">Monthly (today's ₹)</th><th style="width:30%">Expense total</th></tr></thead>
@@ -2374,8 +2374,8 @@ th .rtg{display:block;font-size:9px;font-weight:600;color:#6B7280;line-height:1.
     <div id="basisBox" class="basisbox" style="display:none">
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px">
         <span style="font-weight:700;font-size:13px">Post-retirement goals valued at:</span>
-        <label class="bopt"><input autocomplete="off" type="radio" name="goalBasis" value="pv" onchange="setGoalBasis('pv')"> <b>Present Value</b></label>
-        <label class="bopt"><input autocomplete="off" type="radio" name="goalBasis" value="fv" onchange="setGoalBasis('fv')"> <b>Future Value</b></label>
+        <label class="bopt"><input autocomplete="off" type="radio" name="goalBasis" data-share-field="goalBasis" value="pv" onchange="setGoalBasis('pv')"> <b>Present Value</b></label>
+        <label class="bopt"><input autocomplete="off" type="radio" name="goalBasis" data-share-field="goalBasis" value="fv" onchange="setGoalBasis('fv')"> <b>Future Value</b></label>
         <span style="margin-left:auto;font-size:12px">In the gap: <b id="basisAmt" class="num"></b></span>
       </div>
       <div class="note" id="basisNote" style="margin:6px 0 0"></div>
@@ -6039,6 +6039,7 @@ function setSipStep(v){ S.sipStep=!!v; render(); }
 function setFillOpt(v){ S.fillOpt=parseInt(v,10)||3; render(); }
 function resetOwnMix(){ S.ownCustom=false; render(); }
 function bind(id,key,kind){ const el=document.getElementById(id);
+  el.dataset.shareField=key;
   const OWNK=["ao32","ar32","al32","ai35","al35","ao35","ar35","ao36","ar36"];
   if(kind==="money"){ moneyInput(el,v=>{S[key]=v; if(OWNK.includes(key)) S.ownCustom=true;}); return; }
   el.addEventListener("input",()=>{ let v=el.value;
@@ -6052,6 +6053,7 @@ function bind(id,key,kind){ const el=document.getElementById(id);
 }
 function rowInputs(tbodyId, arr, cols){
   const tb=document.getElementById(tbodyId); tb.innerHTML="";
+  const section=({tb_expr:"expRanges",tb_goals:"goals",tb_assets:"assets",tb_sips:"sips",tb_lumps:"lumps",tb_loans:"loans"})[tbodyId];
   arr.forEach((row,ri)=>{
     const tr=document.createElement("tr");
     cols.forEach(c=>{
@@ -6093,6 +6095,8 @@ function rowInputs(tbodyId, arr, cols){
           td.appendChild(inp);
         }
       }
+      const field=td.querySelector("input, select, textarea");
+      if(section&&field) field.dataset.shareField=section+"."+ri+"."+c.k;
       tr.appendChild(td);
     });
     tb.appendChild(tr);
@@ -6242,6 +6246,7 @@ function buildTables(){ applyCats();
     tr.innerHTML='<td><span class="mini" data-insname="'+i+'"></span></td><td><span class="calc num" data-insamt="'+i+'"></span></td>';
     const td=document.createElement("td"); const s=document.createElement("select"); s.className="in";
     ["","Yes"].forEach(o=>{const op=document.createElement("option");op.value=o;op.textContent=o||"No";s.appendChild(op);});
+    s.dataset.shareField="insInclude."+i;
     s.value=S.insInclude[i]; s.addEventListener("change",()=>{S.insInclude[i]=s.value;render();});
     td.appendChild(s); tr.appendChild(td); tb.appendChild(tr);
   }
@@ -6255,7 +6260,7 @@ function setGapROI(v){
 function gapRoiRow(rate){
   const pv=pct(rate,2).replace("%","");
   return '<div class="gaproi gaproi2" style="margin-top:0"><span class="lab">SIP ROI</span>'
-    +'<input type="text" inputmode="decimal" id="i_gaproi" value="'+pv+'" onchange="setGapROI(this.value)" onkeydown="if(event.key===\'Enter\')setGapROI(this.value)"><span class="pctsign">%</span>'
+    +'<input type="text" inputmode="decimal" id="i_gaproi" data-share-field="gapFillROI" value="'+pv+'" onchange="setGapROI(this.value)" onkeydown="if(event.key===\'Enter\')setGapROI(this.value)"><span class="pctsign">%</span>'
     +'<input type="range" class="sld gapsld" min="0" max="30" step="0.25" value="'+pv+'" oninput="document.getElementById(\'i_gaproi\').value=parseFloat(this.value).toFixed(2)" onchange="setGapROI(this.value)">'
     +(S.gapFillOK?'':'<button type="button" class="gapgo" onclick="confirmGapROI()">Show SIP</button>')
     +'</div>';
@@ -7830,7 +7835,7 @@ function blueprintBlock(R,A){
   /* v47 — verdict, health-check gauges, stress strip, one journey chart */
   const cr=v=>inrShort(v);
   const hdr='<div class="bp-head"><div><div class="t1">HER WEALTH VISION <b>|</b> FIRE &amp; LEGACY BLUEPRINT</div><div class="t2">Prepared for '+(S.client||"the Client")+'</div></div>'+
-     '<div class="hr">Date '+dt+'<br>Prepared by '+advisorName()+' · HER Capital · AMFI Registered MFD</div></div>';
+     '<div class="hr">Date '+dt+'<br>Prepared by '+bpEsc(advisorName())+' · HER Capital · AMFI Registered MFD</div></div>';
   let sres=null; try{ sres=stressRun(); }catch(e){ console.error(e); }
   const sItems=sres?sres.items:[]; const sOk=sItems.filter(x=>x.r.T4>=0).length;
   const gapAmt=Math.max(0,-R.T4);
@@ -8202,7 +8207,7 @@ function reportCover(){
     '<div class="cv-mid"><div class="cv-rule"></div><div class="cv-t">FIRE &amp; Legacy Blueprint</div>'+
     '<div class="cv-for">Prepared for</div><div class="cv-cl">'+(S.client||"the Client")+'</div>'+
     '<div class="cv-rule"></div><div class="cv-meta">'+dt+'</div>'+
-    '<div class="cv-meta">Prepared by '+advisorName()+'</div></div>'+
+    '<div class="cv-meta">Prepared by '+bpEsc(advisorName())+'</div></div>'+
     '<div class="cv-bot">STRICTLY PRIVATE &amp; CONFIDENTIAL<br><span>HER Capital · AMFI Registered Mutual Fund Distributor</span></div></div>';
 }
 function reportDisclaimer(){
@@ -8424,7 +8429,7 @@ async function printPDF(){
   document.body.classList.add("suite-print-approved");
   const prev=document.title;
   document.title=fileBase()+"_HER_FIRE_Analysis";   // browsers use the title as the PDF filename
-  const restore=()=>{document.body.classList.remove("suite-print-approved"); document.title=prev; window.removeEventListener("afterprint",restore); if(PDF_OPTS.actions.length||PDF_OPTS.scen.length||PDF_OPTS.stress===false||PDF_OPTS.mode){ PDF_OPTS={actions:[],scen:[]}; try{ renderAnalysis(LAST.R); }catch(e){} } };
+  const restore=()=>{window.HER_PDF_DONE?.(); document.body.classList.remove("suite-print-approved"); document.title=prev; window.removeEventListener("afterprint",restore); if(PDF_OPTS.actions.length||PDF_OPTS.scen.length||PDF_OPTS.stress===false||PDF_OPTS.mode){ PDF_OPTS={actions:[],scen:[]}; try{ renderAnalysis(LAST.R); }catch(e){} } };
   window.addEventListener("afterprint",restore);
   window.print();
   setTimeout(restore,3000);   // fallback if afterprint doesn't fire
@@ -10335,12 +10340,16 @@ input.in:focus,select.in:focus,textarea.in:focus{background:#fffbe6!important;bo
 
   function applyLocks() {
     if (!allowed) return;
+    const approved = Array.isArray(allowed.fields) ? new Set(allowed.fields) : null;
     document.querySelectorAll("input, select, textarea").forEach((field) => {
       if (field.closest("#pdlg") || field.id === "nrpLoad") return;
-      if (!allowed.inputs && !(field.id === "i_client" && allowed.name)) field.disabled = true;
+      if (field.id === "chrome_user") { field.disabled = true; return; }
+      const editable = approved ? approved.has(field.dataset.shareField) : allowed.inputs || (field.id === "i_client" && allowed.name);
+      if (!editable) field.disabled = true;
     });
   }
 
+  window.HER_PDF_DONE = () => { if (gated) send("pdf-done", {}); };
   window.HER_PDF_GUARD = () => {
     if (!gated) return Promise.resolve(true);
     if (pendingPdf) return Promise.resolve(false);
@@ -10348,6 +10357,7 @@ input.in:focus,select.in:focus,textarea.in:focus{background:#fffbe6!important;bo
       const id = crypto.randomUUID();
       const timer = setTimeout(() => {
         pendingPdf = null;
+        window.HER_PDF_DONE();
         alert("The PDF request timed out.");
         resolve(false);
       }, 30000);
@@ -10371,6 +10381,11 @@ input.in:focus,select.in:focus,textarea.in:focus{background:#fffbe6!important;bo
       if (type === "load") {
         gated = event.data.gated;
         allowed = editable;
+        if (event.data.advisorName) {
+          setAdvisor(event.data.advisorName);
+          document.getElementById("chrome_user").readOnly = true;
+          document.getElementById("chrome_user").title = "HER-Fire staff member";
+        }
         if (gated) document.body.classList.add("suite-gated-print");
         if (allowed) {
           document.body.classList.add("suite-shared");
@@ -10386,6 +10401,19 @@ input.in:focus,select.in:focus,textarea.in:focus{background:#fffbe6!important;bo
           render();
         } else {
           restoreClientData(value);
+        }
+        if (value.fieldEdits) {
+          for (const [path, value] of Object.entries(value.fieldEdits)) {
+            const parts = path.split(".");
+            if (!parts.every(part => /^(?:[a-z][a-z0-9]*|[0-9]+)$/i.test(part) && !["constructor", "prototype"].includes(part))) continue;
+            if (!SAVE_KEYS.includes(parts[0]) || (value !== null && !["string", "number", "boolean"].includes(typeof value))) continue;
+            const key = parts.pop();
+            const target = parts.reduce((node, part) => node?.[part], S);
+            if (target && Object.hasOwn(target, key)) target[key] = value;
+          }
+          syncScalarInputs();
+          buildTables();
+          render();
         }
         applyLocks();
         send("answer", { id });

@@ -3,6 +3,7 @@
 //   update(fn)          -> fn mutates the db copy; changes are saved and every view refreshes
 //   startSync(...)      -> (Firebase only) keeps the copy in step with Firestore
 // Local mode (no Firebase key) keeps everything in localStorage.
+import { planWithEdits } from "./fieldPermissions";
 import { FIREBASE_READY, db } from "./firebase";
 import {
   collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, query, where,
@@ -63,7 +64,11 @@ function encode(item) {
 }
 function decode(col, id, raw) {
   const o = { ...raw };
-  if ("dataJson" in o) { o.data = o.dataJson ? JSON.parse(o.dataJson) : null; delete o.dataJson; }
+  if ("dataJson" in o || o.fieldEdits) {
+    o.data = planWithEdits(o.dataJson ? JSON.parse(o.dataJson) : null, o.name, o.fieldEdits);
+    delete o.dataJson;
+    delete o.fieldEdits;
+  }
   if ("snapshotJson" in o) { o.snapshot = o.snapshotJson ? JSON.parse(o.snapshotJson) : null; delete o.snapshotJson; }
   if (col === "links") o.token = id; else o.id = id;
   return o;

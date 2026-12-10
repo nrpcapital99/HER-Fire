@@ -7,7 +7,7 @@ import { captureClient, loadClient, preparePlanner } from "../lib/planner";
 import { RESPONSE_FORM } from "../config/responseForm";
 import ShareModal from "../components/ShareModal";
 
-const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=308d918`;
+const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=fields1`;
 
 export default function ClientView() {
   const { id } = useParams();
@@ -31,7 +31,7 @@ export default function ClientView() {
   // Reload the saved plan into the planner each time the frame loads.
   function onFrameLoad() {
     revision.current = client.revision ?? 0;
-    preparePlanner(frame.current);
+    preparePlanner(frame.current, { advisorName: user.name || "her Capital" });
     loadClient(frame.current, client.data || { S: { client: client.name } }).catch((error) => setMsg(error.message));
   }
 

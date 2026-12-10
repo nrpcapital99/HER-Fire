@@ -8,7 +8,7 @@ import { ensureAnonymous } from "../lib/auth";
 import { FIREBASE_READY } from "../lib/firebase";
 import ResponseForm from "../components/ResponseForm";
 
-const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=308d918`;
+const PLANNER_URL = `${import.meta.env.BASE_URL}planner.html?v=fields1`;
 
 function fmt(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -29,6 +29,7 @@ export default function ShareView() {
   const [plan, setPlan] = useState(undefined);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
   // Firebase mode: sign in anonymously (if no one is signed in) and watch this one link.
@@ -70,7 +71,7 @@ export default function ShareView() {
     setSaving(true);
     try {
       const data = await captureClient(frame.current);
-      const revision = await savePlan(link.clientId, data, plan.revision);
+      const revision = await savePlan(link.clientId, data, plan.revision, undefined, link.editable.fields);
       setPlan({ ...plan, revision });
       setMessage("Plan saved.");
     } catch (error) {
@@ -94,7 +95,12 @@ export default function ShareView() {
   function onLoad() {
     const f = frame.current;
     if (!f || !link) return;
-    preparePlanner(f, { editable: link.editable, reservePdf: () => consumePdf(token) });
+    preparePlanner(f, {
+      editable: link.editable,
+      advisorName: link.advisorName || "her Capital",
+      reservePdf: () => consumePdf(token),
+      onPrintChange: setPrinting,
+    });
     const data = link.live ? plan?.data : link.snapshot;
     loadClient(f, data || { S: { client: plan?.name || link.clientName } }).catch((error) => setMessage(error.message));
   }
@@ -111,7 +117,7 @@ export default function ShareView() {
         )}
         <div className="grow" />
         <span role="status">{message}</span>
-        {status.ok && plan && link?.editable.inputs && <button disabled={saving} onClick={save}>Save plan</button>}
+        {status.ok && plan && (link?.editable.inputs || link?.editable.fields?.length > 0) && <button disabled={saving} onClick={save}>Save plan</button>}
         {link && status.ok && (
           <button className="small" onClick={() => setShowForm(true)}>Send your details</button>
         )}
@@ -125,7 +131,7 @@ export default function ShareView() {
         </div>
       )}
 
-      {!status.ok && (
+      {!status.ok && !printing && (
         <div className="expired">
           <h2>This link is no longer available</h2>
           <p>{status.reason}</p>
@@ -135,7 +141,7 @@ export default function ShareView() {
 
       {link?.live && status.ok && plan === undefined && <p className="center">Loading plan…</p>}
       {link?.live && status.ok && plan === null && <p className="center">This plan is unavailable.</p>}
-      {link && status.ok && (!link.live || plan) && (
+      {link && (status.ok || printing) && (!link.live || plan) && (
         <iframe sandbox="allow-scripts allow-modals allow-downloads" ref={frame} src={PLANNER_URL} title="Shared F.I.R.E plan" className="planner" onLoad={onLoad} />
       )}
     </div>

@@ -21,11 +21,14 @@ export function preparePlanner(frame, options = {}) {
       if (error) request.reject(new Error(error));
       else request.resolve(value);
     }
+    if (type === "pdf-done") session.options.onPrintChange?.(false);
     if (type === "pdf" && session.options.reservePdf) {
+      session.options.onPrintChange?.(true);
       try {
         await session.options.reservePdf();
         source.postMessage({ channel: "her-suite", type: "pdf-result", id }, "*");
       } catch (failure) {
+        session.options.onPrintChange?.(false);
         source.postMessage({ channel: "her-suite", type: "pdf-result", id, error: failure.message }, "*");
       }
     }
@@ -52,6 +55,7 @@ function request(frame, type, value) {
     frame.contentWindow.postMessage({
       channel: "her-suite", id, type, value,
       editable: session.options.editable,
+      advisorName: session.options.advisorName,
       gated: !!session.options.reservePdf,
     }, "*");
   });

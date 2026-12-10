@@ -1,3 +1,5 @@
+import { fieldGroups } from "../lib/fieldPermissions";
+
 // Shared form for single and bulk links. Same options everywhere.
 export const EXPIRY_OPTIONS = [
   ["Never (no time limit)", ""],
@@ -8,7 +10,7 @@ export const EXPIRY_OPTIONS = [
   ["7 days", "168"],
 ];
 
-export function LinkSettings({ value, onChange, expiryOptions }) {
+export function LinkSettings({ value, onChange, expiryOptions, plan }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
   return (
     <div className="settings">
@@ -20,12 +22,30 @@ export function LinkSettings({ value, onChange, expiryOptions }) {
       <label>PDF limit (blank = unlimited)
         <input type="number" min="1" value={value.maxPdfs} onChange={(e) => set("maxPdfs", e.target.value)} />
       </label>
-      <fieldset>
-        <legend>Recipient may edit</legend>
-        <label className="check"><input type="checkbox" checked={value.editName} onChange={(e) => set("editName", e.target.checked)} /> Client name</label>
-        <label className="check"><input type="checkbox" checked={value.editInputs} onChange={(e) => set("editInputs", e.target.checked)} /> All plan inputs</label>
-        <p className="muted small">Leave both off for a view-only link.</p>
-      </fieldset>
+      <FieldPermissions plan={plan} allowed={value.fields} onChange={(fields) => set("fields", fields)} />
     </div>
+  );
+}
+
+export function FieldPermissions({ plan, allowed = [], onChange }) {
+  const toggle = (key, checked) => onChange(checked ? [...allowed, key] : allowed.filter((item) => item !== key));
+  return (
+    <fieldset className="field-permissions">
+      <legend>Fields the recipient may edit</legend>
+      <p className="muted small">Unchecked fields are read-only.</p>
+      {fieldGroups(plan).map(({ label, fields }) => (
+        <details key={label} open={label === "Planner inputs" ? true : undefined}>
+          <summary>{label} ({fields.filter(([key]) => allowed.includes(key)).length} selected)</summary>
+          <div className="grid-list">
+            {fields.map(([key, name]) => (
+              <label key={key} className="check">
+                <input type="checkbox" checked={allowed.includes(key)} onChange={(event) => toggle(key, event.target.checked)} />
+                {name}
+              </label>
+            ))}
+          </div>
+        </details>
+      ))}
+    </fieldset>
   );
 }

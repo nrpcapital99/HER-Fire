@@ -33,7 +33,7 @@ export default function Dashboard() {
         <div className="grow" />
         <span className="muted">{user.name} (RM)</span>
         <Link className="btn" to="/admin">My links</Link>
-        {user.role === "admin" && <button className="btn" onClick={openBulk}>Bulk invitations</button>}
+        <button className="btn" onClick={openBulk}>Bulk invitations</button>
         <button className="btn" onClick={() => { logout(); nav("/login", { replace: true }); }}>Sign out</button>
       </header>
 

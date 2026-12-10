@@ -6,7 +6,7 @@ import { useDb, useNow } from "../hooks";
 import { currentUser } from "../lib/auth";
 import { db, FIREBASE_READY } from "../lib/firebase";
 import { createBatch, linkStatus, revokeBatch, revokeLink, shareUrl } from "../lib/links";
-import { EXPIRY_OPTIONS } from "../components/LinkSettings";
+import { EXPIRY_OPTIONS, FieldPermissions } from "../components/LinkSettings";
 
 function csvRows(text) {
   const rows = [];
@@ -113,6 +113,7 @@ export default function Bulk() {
   const [selected, setSelected] = useState("");
   const [remoteRevoked, setRemoteRevoked] = useState(null);
   const [expiry, setExpiry] = useState("24");
+  const [fields, setFields] = useState([]);
   const [allowance, setAllowance] = useState("");
   const [subject, setSubject] = useState("Your personal her FIRE planner");
   const [body, setBody] = useState("Hi {name},\n\nOpen your personal her FIRE planner here:\n{link}\n\nher Capital");
@@ -124,13 +125,12 @@ export default function Bulk() {
   const revoked = FIREBASE_READY ? remoteRevoked !== false : batchLinks.some((link) => link.batchRevoked);
   useEffect(() => {
     setRemoteRevoked(null);
-    if (!FIREBASE_READY || !selected || user?.role !== "admin") return undefined;
+    if (!FIREBASE_READY || !selected || !user) return undefined;
     return onSnapshot(doc(db, "batches", selected), (snap) => setRemoteRevoked(snap.data()?.revoked ?? true),
       () => setRemoteRevoked(true));
-  }, [selected, user?.role]);
+  }, [selected, user?.id]);
 
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "admin") return <Navigate to="/" replace />;
   const count = recipients.filter((row) => !row.error).length;
 
   async function generate(event) {
@@ -139,7 +139,8 @@ export default function Bulk() {
     setBusy(true);
     try {
       setSelected(await createBatch(recipients, {
-        createdBy: user.id, expiresHours: Number(expiry) || null,
+        createdBy: user.id, advisorName: user.name,
+        expiresHours: Number(expiry) || null, editable: { fields },
         maxPdfs: allowance === "" ? null : Number(allowance),
       }));
       setRecipients([]);
@@ -201,6 +202,7 @@ export default function Bulk() {
           <thead><tr><th>Name</th><th>Email</th><th>Review</th></tr></thead>
           <tbody>{recipients.map((row, index) => <tr key={index}><td>{row.name}</td><td>{row.email}</td><td>{row.error || "Ready"}</td></tr>)}</tbody>
         </table>}
+        <FieldPermissions allowed={fields} onChange={setFields} />
         <div className="row">
           <label>Link expiry<select value={expiry} onChange={(event) => setExpiry(event.target.value)}>
             {EXPIRY_OPTIONS.map(([label, value]) => <option value={value} key={value}>{label}</option>)}

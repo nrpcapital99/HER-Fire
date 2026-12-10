@@ -1,5 +1,6 @@
 import { doc, getDocFromServer, runTransaction, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { FIREBASE_READY, db } from "./firebase";
+import { planWithEdits, selectedEdits } from "./fieldPermissions";
 import { readDb, update } from "./store";
 
 export function shareUrl(token) {
@@ -14,6 +15,7 @@ function makeLink(client, options, batchId = null, now = Date.now()) {
     token: crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""),
     clientId: client.id, rmId: client.rmId, clientName: client.name, email: client.email || "",
     createdBy, createdAt: now, batchId, live: true, collectResponses: true, editable,
+    advisorName: options.advisorName || "her Capital",
     expiresAt: expiresHours ? now + expiresHours * 3600000 : null,
     maxPdfs: maxPdfs ?? null, pdfCount: 0, revoked: false,
   };
@@ -43,7 +45,7 @@ export async function createBatch(rows, options) {
   const clients = rows.map(({ name, email }) => ({
     id: crypto.randomUUID(), name, email, rmId: options.createdBy, dataJson: null,
   }));
-  const links = clients.map((client) => makeLink(client, { ...options, editable: { name: true, inputs: true } }, batchId, now));
+  const links = clients.map((client) => makeLink(client, options, batchId, now));
   if (FIREBASE_READY) {
     const batch = writeBatch(db);
     batch.set(doc(db, "batches", batchId), { createdBy: options.createdBy, createdAt: now, revoked: false });
@@ -63,6 +65,7 @@ export function linkStatus(link, now = Date.now()) {
   if (!link) return { ok: false, reason: "This link is unavailable." };
   if (link.revoked || link.batchRevoked) return { ok: false, reason: "This link has been revoked." };
   if (link.expiresAt != null && now >= link.expiresAt) return { ok: false, reason: "This link has expired." };
+  if (link.maxPdfs > 0 && link.pdfCount >= link.maxPdfs) return { ok: false, reason: "This link closed after its last allowed PDF." };
   return { ok: true };
 }
 
@@ -104,12 +107,13 @@ export async function openSharedPlan(link, uid) {
   await setDoc(access, { token: link.token });
   const snapshot = await getDocFromServer(doc(db, "clients", link.clientId));
   if (!snapshot.exists()) throw new Error("Client record is unavailable.");
-  const { dataJson, name, revision = 0 } = snapshot.data();
-  return { data: dataJson ? JSON.parse(dataJson) : null, name, revision };
+  const { dataJson, name, revision = 0, fieldEdits } = snapshot.data();
+  return { data: planWithEdits(dataJson ? JSON.parse(dataJson) : null, name, fieldEdits), name, revision };
 }
 
-export async function savePlan(id, data, revision, name) {
-  const changes = { dataJson: JSON.stringify(data), revision: revision + 1 };
+export async function savePlan(id, data, revision, name, allowedFields) {
+  const edits = allowedFields ? selectedEdits(data, allowedFields) : null;
+  const changes = edits ? { revision: revision + 1 } : { dataJson: JSON.stringify(data), revision: revision + 1, fieldEdits: {} };
   if (name) changes.name = name;
   if (FIREBASE_READY) {
     await runTransaction(db, async (tx) => {
@@ -118,13 +122,19 @@ export async function savePlan(id, data, revision, name) {
       if (!snapshot.exists() || (snapshot.data().revision ?? 0) !== revision) {
         throw new Error("This plan changed elsewhere. Reopen it to load the latest version.");
       }
-      tx.update(ref, changes);
+      tx.update(ref, edits ? {
+        ...changes,
+        fieldEdits: { ...snapshot.data().fieldEdits, ...edits },
+      } : changes);
     });
   } else {
     update((state) => {
       const client = state.clients.find((item) => item.id === id);
       if ((client.revision ?? 0) !== revision) throw new Error("This plan changed elsewhere. Reopen it to load the latest version.");
-      Object.assign(client, { data, revision: changes.revision }, name ? { name } : {});
+      Object.assign(client, {
+        data: edits ? planWithEdits(client.data, client.name, { ...client.data?.fieldEdits, ...edits }) : data,
+        revision: changes.revision,
+      }, name ? { name } : {});
     });
   }
   return changes.revision;

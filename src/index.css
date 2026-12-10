@@ -94,3 +94,7 @@ th { background: var(--ash); color: var(--muted); font-size: 10.5px; font-weight
 
 .suite-brand { display: flex; align-items: center; gap: .75rem; }
 .suite-brand img, .suite-login-logo { width: 2.35rem; height: 2.7rem; object-fit: contain; }
+
+.field-permissions { max-height: 45vh; overflow: auto; min-width: 0; }
+.field-permissions details { padding-block: .4rem; }
+.field-permissions summary { cursor: pointer; font-weight: 600; }

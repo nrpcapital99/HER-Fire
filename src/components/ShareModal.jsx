@@ -5,7 +5,7 @@ import { EXPIRY_OPTIONS, LinkSettings } from "./LinkSettings";
 
 // Single-client share. Captures the planner's current inputs, then makes a link.
 export default function ShareModal({ client, frame, revision, user, onClose }) {
-  const [settings, setSettings] = useState({ expiresHours: "1", maxPdfs: "", editName: false, editInputs: false, collectResponses: false });
+  const [settings, setSettings] = useState({ expiresHours: "1", maxPdfs: "", fields: [], collectResponses: false });
   const [url, setUrl] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,8 @@ export default function ShareModal({ client, frame, revision, user, onClose }) {
         createdBy: user.id,
         expiresHours: Number(settings.expiresHours) || null,
         maxPdfs: settings.maxPdfs === "" ? null : Number(settings.maxPdfs),
-        editable: { name: settings.editName, inputs: settings.editInputs },
+        editable: { fields: settings.fields },
+        advisorName: user.name,
         collectResponses: settings.collectResponses,
       });
       setUrl(shareUrl(link.token));
@@ -45,7 +46,7 @@ export default function ShareModal({ client, frame, revision, user, onClose }) {
         <h3>Share link · {client.name}</h3>
         {!url && (
           <>
-            <LinkSettings value={settings} onChange={setSettings} expiryOptions={EXPIRY_OPTIONS} />
+            <LinkSettings value={settings} onChange={setSettings} expiryOptions={EXPIRY_OPTIONS} plan={client.data} />
             {err && <div className="err">{err}</div>}
             <div className="row end">
               <button onClick={onClose}>Cancel</button>
