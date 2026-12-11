@@ -1,3 +1,4 @@
+import { expirySettings } from "../lib/expiry";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { doc, onSnapshot, runTransaction } from "firebase/firestore";
@@ -6,7 +7,7 @@ import { useDb, useNow } from "../hooks";
 import { currentUser } from "../lib/auth";
 import { db, FIREBASE_READY } from "../lib/firebase";
 import { createBatch, linkStatus, revokeBatch, revokeLink, shareUrl } from "../lib/links";
-import { EXPIRY_OPTIONS, FieldPermissions } from "../components/LinkSettings";
+import { Deadline, EXPIRY_OPTIONS, FieldPermissions } from "../components/LinkSettings";
 
 function csvRows(text) {
   const rows = [];
@@ -115,6 +116,7 @@ export default function Bulk() {
   const [recipients, setRecipients] = useState([]);
   const [selected, setSelected] = useState("");
   const [remoteRevoked, setRemoteRevoked] = useState(null);
+  const [deadline, setDeadline] = useState("");
   const [expiry, setExpiry] = useState("24");
   const [fields, setFields] = useState([]);
   const [allowance, setAllowance] = useState("");
@@ -143,7 +145,7 @@ export default function Bulk() {
     try {
       setSelected(await createBatch(recipients, {
         createdBy: user.id, advisorName: user.name,
-        expiresHours: Number(expiry) || null, editable: { fields },
+        ...expirySettings(expiry, deadline), editable: { fields },
         maxPdfs: allowance === "" ? null : Number(allowance),
       }));
       setRecipients([]);
@@ -210,6 +212,7 @@ export default function Bulk() {
           <label>Link expiry<select value={expiry} onChange={(event) => setExpiry(event.target.value)}>
             {EXPIRY_OPTIONS.map(([label, value]) => <option value={value} key={value}>{label}</option>)}
           </select></label>
+          {expiry === "custom" && <Deadline value={deadline} onChange={setDeadline} />}
           <label>PDFs per client<input type="number" min="0" max="100000" step="1" value={allowance}
             placeholder="Unlimited" onChange={(event) => setAllowance(event.target.value)} /></label>
           <button className="primary" disabled={busy || !count || count !== recipients.length || count > 200}>Generate links</button>

@@ -11,12 +11,13 @@ export function shareUrl(token) {
 
 function makeLink(client, options, batchId = null, now = Date.now()) {
   const { createdBy, expiresHours, maxPdfs, editable } = options;
+  if (options.expiresAt != null && (!Number.isFinite(options.expiresAt) || options.expiresAt <= now)) throw new Error("Choose a future expiry date and time.");
   return {
     token: crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""),
     clientId: client.id, rmId: client.rmId, clientName: client.name, email: client.email || "",
     createdBy, createdAt: now, batchId, live: true, collectResponses: true, editable,
     advisorName: options.advisorName || "her Capital",
-    expiresAt: expiresHours ? now + expiresHours * 3600000 : null,
+    expiresAt: options.expiresAt ?? (expiresHours ? now + expiresHours * 3600000 : null),
     maxPdfs: maxPdfs ?? null, pdfCount: 0, revoked: false,
   };
 }

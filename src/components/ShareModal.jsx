@@ -1,3 +1,4 @@
+import { expirySettings } from "../lib/expiry";
 import { useState } from "react";
 import { captureClient } from "../lib/planner";
 import { createLink, shareUrl, savePlan } from "../lib/links";
@@ -16,12 +17,13 @@ export default function ShareModal({ client, frame, revision, user, onClose }) {
     setErr("");
     try {
       if (settings.maxPdfs !== "" && !/^\d+$/.test(settings.maxPdfs)) throw new Error("Enter a whole number for the PDF allowance.");
+      const expiry = expirySettings(settings.expiresHours, settings.deadline);
       const data = await captureClient(frame.current);
       revision.current = await savePlan(client.id, data, revision.current);
       const link = await createLink({
         clientId: client.id,
         createdBy: user.id,
-        expiresHours: Number(settings.expiresHours) || null,
+        ...expiry,
         maxPdfs: settings.maxPdfs === "" ? null : Number(settings.maxPdfs),
         editable: { fields: settings.fields },
         advisorName: user.name,
