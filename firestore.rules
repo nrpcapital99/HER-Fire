@@ -100,6 +100,7 @@ service cloud.firestore {
     match /responses/{id} {
       allow create: if request.auth != null &&
         request.resource.data.keys().hasOnly(['linkToken', 'clientId', 'rmId', 'submittedAt', 'answers']) &&
+        request.resource.data.answers is map && request.resource.data.answers.keys().size() <= 20 &&
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.clientId == request.resource.data.clientId &&
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.rmId == request.resource.data.rmId &&
         get(/databases/$(database)/documents/links/$(request.resource.data.linkToken)).data.collectResponses == true &&

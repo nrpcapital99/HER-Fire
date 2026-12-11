@@ -1,12 +1,15 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
-import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-import ClientView from "./pages/ClientView";
 import ShareView from "./pages/ShareView";
-import Bulk from "./pages/Bulk";
-import Admin from "./pages/Admin";
 import { useBoot } from "./hooks";
+
+// Staff-only pages are loaded on demand so a client opening a shared link
+// (the common case, often on mobile) does not download the whole staff app.
+const Login = lazy(() => import("./pages/Login"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ClientView = lazy(() => import("./pages/ClientView"));
+const Bulk = lazy(() => import("./pages/Bulk"));
+const Admin = lazy(() => import("./pages/Admin"));
 
 // HashRouter so the app works from any static host with no server rewrites.
 export default function App() {
@@ -23,15 +26,17 @@ export default function App() {
 
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/s/:token" element={<SharedRoute />} />
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/client/:id" element={<ClientView />} />
-        <Route path="/bulk" element={<Bulk />} />
-        <Route path="/admin" element={<Admin />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<div className="center muted">Loading…</div>}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/s/:token" element={<SharedRoute />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/client/:id" element={<ClientView />} />
+          <Route path="/bulk" element={<Bulk />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </HashRouter>
   );
 }

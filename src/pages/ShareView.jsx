@@ -118,7 +118,7 @@ export default function ShareView() {
         <div className="grow" />
         <span role="status">{message}</span>
         {status.ok && plan && (link?.editable.inputs || link?.editable.fields?.length > 0) && <button disabled={saving} onClick={save}>Save plan</button>}
-        {link && status.ok && (
+        {link && status.ok && link.collectResponses && (
           <button className="small" onClick={() => setShowForm(true)}>Send your details</button>
         )}
       </div>

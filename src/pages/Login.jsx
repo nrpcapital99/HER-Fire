@@ -51,7 +51,7 @@ export default function Login() {
           <div className="lg-logo"><img className="suite-login-logo" src={`${import.meta.env.BASE_URL}her-capital-logo.png`} alt="her Capital" /></div>
           <div className="lg-name">HER CAPITAL<span>AMFI Distributor</span></div>
         </div>
-        <div className="lg-title">Advisor Login</div>
+        <div className="lg-title">Staff Login</div>
         <div className="lg-sub">F.I.R.E &amp; Wealth Planning Suite · Internal Use Only</div>
 
         {FIREBASE_READY ? (

@@ -12,7 +12,6 @@ export default function Dashboard() {
   if (!user) return <Navigate to="/login" replace />;
 
   const visible = db.clients.filter((c) => canSee(user, c));
-  const rmName = (id) => (db.users.find((u) => u.id === id) || {}).name || "—";
 
   function addClient(e) {
     e.preventDefault();
@@ -31,7 +30,7 @@ export default function Dashboard() {
       <header className="topbar">
         <div className="brand suite-brand"><img src={`${import.meta.env.BASE_URL}her-capital-logo.png`} alt="her Capital" />F.I.R.E Suite</div>
         <div className="grow" />
-        <span className="muted">{user.name} (RM)</span>
+        <span className="muted">{user.name}</span>
         <Link className="btn" to="/admin">My links</Link>
         <button className="btn" onClick={openBulk}>Bulk invitations</button>
         <button className="btn" onClick={() => { logout(); nav("/login", { replace: true }); }}>Sign out</button>

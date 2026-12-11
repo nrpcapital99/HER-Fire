@@ -2,7 +2,6 @@ import { expirySettings } from "../lib/expiry";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { doc, onSnapshot, runTransaction } from "firebase/firestore";
-import { readSheet } from "read-excel-file/browser";
 import { useDb, useNow } from "../hooks";
 import { currentUser } from "../lib/auth";
 import { db, FIREBASE_READY } from "../lib/firebase";
@@ -39,7 +38,8 @@ async function readRecipients(file) {
   if (!/\.(xlsx|csv)$/i.test(file.name)) {
     throw new Error("Save the workbook as .xlsx or export it as .csv, then upload it again.");
   }
-  const rows = (/\.csv$/i.test(file.name) ? csvRows(await file.text()) : await readSheet(file, 1))
+  const rows = (/\.csv$/i.test(file.name) ? csvRows(await file.text()) :
+    await (await import("read-excel-file/browser")).readSheet(file, 1))
     .map((row) => row.map((cell) => String(cell ?? "").trim()))
     .filter((row) => row.some(Boolean));
   const headers = rows[0] || [];
