@@ -26,6 +26,13 @@ const tables = [
 export function fieldGroups(plan) {
   return [
     { label: "Planner inputs", fields: Object.entries(scalarFields) },
+    { label: "Scenario sliders", fields: [
+      ["scenIn.a_pre", "Return before retirement"],
+      ["scenIn.a_post", "Return after retirement"],
+      ["scenIn.lr_sip", "Reduction in SIP and lump sum returns"],
+      ["scenIn.a_ipre", "Inflation before retirement"],
+      ["scenIn.a_ipost", "Inflation after retirement"],
+    ] },
     ...tables.map(([key, label, defaultRows, columns]) => ({
       label,
       fields: Array.from({ length: Math.max(defaultRows, plan?.S?.[key]?.length ?? 0) }, (_, index) =>
@@ -53,3 +60,4 @@ export function planWithEdits(plan, name, edits) {
   if (!edits || Object.keys(edits).length === 0) return plan;
   return { ...(plan || { S: { client: name } }), fieldEdits: edits };
 }
+

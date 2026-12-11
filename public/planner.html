@@ -9117,7 +9117,7 @@ function renderScenInputs(){
   const I=scenIn();
   let h=SCEN_BLOCKS.map(b=>'<div class="scblock'+(SCEN_ID===b[0]?' on':'')+'" data-sc="'+b[0]+'"><div class="sch">'+b[1]+'</div><div class="scn">'+b[2]+'</div><div class="frm">'
     +b[3].map(x=>{ const ad=scenAbsDef(x[0]); const v=(I[x[0]]===""||I[x[0]]==null)?(ad&&isFinite(ad.d)?Math.round(ad.d*100)/100:""):I[x[0]];
-      return '<span class="lab">'+x[1]+'</span><input type="number" class="in" step="'+x[2]+'" data-k="'+x[0]+'" value="'+v+'" onchange="scenField(this)">'+(ad?'<span class="scsub" data-sk="'+x[0]+'">'+scenSub(x[0],v)+'</span>':''); }).join("")+'</div></div>').join("");
+      return '<span class="lab">'+x[1]+'</span><input type="number" class="in" step="'+x[2]+'" data-k="'+x[0]+'" data-share-field="scenIn.'+x[0]+'" value="'+v+'" onchange="scenField(this)">'+(ad?'<span class="scsub" data-sk="'+x[0]+'">'+scenSub(x[0],v)+'</span>':''); }).join("")+'</div></div>').join("");
   h+='<div class="scblock"><div class="sch">Which assets count as equity-type</div><div class="scn">Used by <b>Market shock</b> and <b>Two bad opening years</b>. The equity-type share is measured on today&rsquo;s assets (or the selected portfolio), each at its own ROI. Untick a class that is really debt.</div><div class="sceqrow">'
     +ASSET_CLASSES.map(c=>'<label><input type="checkbox" value="'+c+'" '+((I.eqCls||[]).indexOf(c)>=0?'checked':'')+' onchange="scenEqToggle(this)">'+c.trim()+'</label>').join("")+'</div>'
     +'<div class="frm" style="margin-top:6px"><span class="lab">Share of SIP / lumpsum pots that is equity-type (%)</span><input type="number" class="in" step="5" data-k="sipEq" value="'+(I.sipEq==null?"":I.sipEq)+'" onchange="scenField(this)"></div></div>';
@@ -10459,8 +10459,11 @@ input.in:focus,select.in:focus,textarea.in:focus{background:#fffbe6!important;bo
             if (!parts.every(part => /^(?:[a-z][a-z0-9]*|[0-9]+)$/i.test(part) && !["constructor", "prototype"].includes(part))) continue;
             if (!SAVE_KEYS.includes(parts[0]) || (editValue !== null && !["string", "number", "boolean"].includes(typeof editValue))) continue;
             const key = parts.pop();
+            const scenarioEdit = parts.length === 1 && parts[0] === "scenIn" &&
+              ["a_pre", "a_post", "lr_sip", "a_ipre", "a_ipost"].includes(key);
+            if (scenarioEdit) scenIn();
             const target = parts.reduce((node, part) => node?.[part], S);
-            if (target && Object.hasOwn(target, key)){
+            if (target && (Object.hasOwn(target, key) || scenarioEdit)){
               if(parts.length===0 && OWN_MIX_FIELDS.has(key) && target[key]!==editValue) S.ownCustom=true;
               target[key] = editValue;
             }
